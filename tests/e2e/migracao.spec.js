@@ -64,4 +64,7 @@ test('quem já usa o app encontra tudo igual depois da atualização do formato'
   await page.goto('./#diario');
   await expect(page.getByRole('list', { name: 'Registros do diário' })).toContainText('Joelho');
   await expect(page.getByRole('list', { name: 'Registros do diário' })).toContainText('Treino B');
+  await page.getByLabel('Treino').selectOption({ label: 'Treino B — Pernas' });
+  await expect(page.getByRole('list', { name: 'Registros do diário' }).getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('list', { name: 'Registros do diário' })).toContainText('Joelho');
 });

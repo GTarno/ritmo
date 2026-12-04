@@ -19,16 +19,25 @@ import {
   removeNote,
   listNotes,
 } from '../domain/journal.js';
-import { planIds } from '../domain/models.js';
+import { listPlans, planIds, planReference } from '../domain/models.js';
 
 // Filtros lembrados enquanto o app está aberto.
 const filters = { category: '', plan: '' };
 
-const PLAN_OPTIONS = [
-  { value: '', label: 'Nenhum' },
-  { value: 'A', label: 'Treino A' },
-  { value: 'B', label: 'Treino B' },
-];
+const planOption = (state, id) => {
+  const ref = planReference(state, id);
+  return { value: id, label: `Treino ${ref.label} — ${ref.name}${ref.exists ? '' : ' (removido)'}` };
+};
+
+/**
+ * Treinos que um registro pode citar: os existentes e, depois, os removidos
+ * que aparecem em `extraIds` (registros antigos mantêm o vínculo).
+ */
+function planOptions(state, extraIds = []) {
+  const ids = planIds(state);
+  const removed = [...new Set(extraIds.filter((id) => id && !ids.includes(id)))];
+  return [...listPlans(state).map((p) => planOption(state, p.id)), ...removed.map((id) => planOption(state, id))];
+}
 
 function noteFields(note = {}) {
   const today = app.today();
@@ -59,7 +68,12 @@ function noteFields(note = {}) {
     h(
       'div',
       { class: 'field-row' },
-      selectField({ label: 'Treino', name: 'plan', value: note.plan ?? '', options: PLAN_OPTIONS }),
+      selectField({
+        label: 'Treino',
+        name: 'plan',
+        value: note.plan ?? '',
+        options: [{ value: '', label: 'Nenhum' }, ...planOptions(app.state, [note.plan])],
+      }),
       field({
         label: 'Intensidade',
         name: 'intensity',
@@ -112,7 +126,7 @@ async function onRemove(note, rerender) {
 
 function noteItem(note, rerender) {
   const meta = [
-    note.plan ? `Treino ${note.plan}` : null,
+    note.plan ? `Treino ${planReference(app.state, note.plan).label}` : null,
     note.intensity !== null && note.intensity !== undefined ? `intensidade ${note.intensity}/10` : null,
   ].filter(Boolean);
   return h(
@@ -182,7 +196,10 @@ function filterBar(rerender) {
     'div',
     { class: 'filters', role: 'group', 'aria-label': 'Filtros do diário' },
     select('Tipo', 'filter-category', 'category', [{ value: '', label: 'Todos' }, ...CATEGORIES.map((c) => ({ value: c.key, label: c.label }))]),
-    select('Treino', 'filter-plan', 'plan', [{ value: '', label: 'Todos' }, ...PLAN_OPTIONS.slice(1)]),
+    select('Treino', 'filter-plan', 'plan', [
+      { value: '', label: 'Todos' },
+      ...planOptions(app.state, [...app.state.notes.map((n) => n.plan), filters.plan]),
+    ]),
   );
 }
 
