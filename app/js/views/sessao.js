@@ -15,6 +15,8 @@ import { isValidDate, formatLong, formatShort, compareDates } from '../dates.js'
 import { listPlans, planDisplay } from '../domain/models.js';
 import { planShort, planColorStyle } from '../ui/plan-chip.js';
 import { formatNumber, parseDecimal } from '../domain/plans.js';
+import { parseRepRange, progressionStatus } from '../domain/progression.js';
+import { progressionBadge } from '../ui/progression-badge.js';
 import {
   getSession,
   sessionStatus,
@@ -245,7 +247,10 @@ function loadArea(ex, date, onChange) {
   const hint = lastLoadHint(ex.id, date);
   const hintId = `load-${ex.id}-hint`;
 
-  function simple(value, focus) {
+  const range = parseRepRange(ex.reps);
+
+  /** Carga única. `hitTop`: "fiz todas as séries no topo da faixa", base do selo sem o registro por série. */
+  function simple(value, focus, hitTop = false) {
     const loadId = `load-${ex.id}`;
     const errorId = `${loadId}-error`;
     area.dataset.mode = 'simple';
@@ -271,6 +276,14 @@ function loadArea(ex, date, onChange) {
         hint && h('p', { class: 'hint', id: hintId }, hint),
         h('p', { class: 'error', id: errorId, dataset: { field: 'load' } }),
       ),
+      range
+        ? h(
+            'div',
+            { class: 'check-line hit-top' },
+            h('input', { type: 'checkbox', id: `top-${ex.id}`, name: 'hitTop', checked: hitTop, onchange: onChange }),
+            h('label', { for: `top-${ex.id}` }, `Fiz todas as séries no topo (${range.max}${range.unit === 's' ? ' s' : ''})`),
+          )
+        : '',
       h(
         'button',
         {
@@ -390,7 +403,7 @@ function loadArea(ex, date, onChange) {
     }));
     detailed(rows);
   } else {
-    simple(loadText(ex.load));
+    simple(loadText(ex.load), null, Boolean(ex.hitTop));
   }
   return area;
 }
@@ -428,6 +441,7 @@ function exerciseRow(ex, date, onChange, { resting = true } = {}) {
       h('label', { for: checkId, id: `${checkId}-label` }, ex.name),
     ),
     h('p', { class: 'muted planned', id: `${checkId}-desc` }, planned),
+    progressionBadge(progressionStatus(app.state, ex.id, { before: date })),
     loadArea(ex, date, onChange),
     resting && restButton(ex),
   );
@@ -445,6 +459,7 @@ function readForm(form, session) {
             id: ex.id,
             checked,
             load: area.querySelector('input[name="load"]').value,
+            hitTop: Boolean(area.querySelector('input[name="hitTop"]')?.checked),
           };
     }),
     cardioDone: form.querySelector('input[name="cardioDone"]').checked,

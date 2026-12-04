@@ -31,14 +31,14 @@ test('fluxo completo: abrir, marcar, salvar parcial, recarregar e concluir', asy
   await expect(exercises(page)).toHaveCount(5);
   await expect(exercises(page).first()).toContainText('Leg press');
 
-  await row(page, 'Leg press').getByRole('checkbox').check();
+  await row(page, 'Leg press').getByRole('checkbox', { name: 'Leg press', exact: true }).check();
   await row(page, 'Leg press').getByLabel('Carga').fill('40');
   await row(page, 'Leg press').getByLabel('Carga').blur();
   await expect(page.getByText('1 de 5 exercícios marcados')).toBeVisible();
 
   // Salvo automaticamente: sobrevive ao recarregar
   await page.reload();
-  await expect(row(page, 'Leg press').getByRole('checkbox')).toBeChecked();
+  await expect(row(page, 'Leg press').getByRole('checkbox', { name: 'Leg press', exact: true })).toBeChecked();
   await expect(row(page, 'Leg press').getByLabel('Carga')).toHaveValue('40');
 
   await page.getByRole('button', { name: 'Salvar andamento' }).click();
@@ -80,7 +80,7 @@ test('só o cardio já permite concluir', async ({ page }) => {
 test('carga inválida aponta o campo e bloqueia a conclusão', async ({ page }) => {
   await startToday(page, 'A');
   const supino = row(page, 'Supino na máquina');
-  await supino.getByRole('checkbox').check();
+  await supino.getByRole('checkbox', { name: 'Supino na máquina', exact: true }).check();
   await supino.getByLabel('Carga').fill('doze');
   await page.getByRole('button', { name: 'Concluir sessão' }).click();
   await expect(supino.getByLabel('Carga')).toHaveAttribute('aria-invalid', 'true');
@@ -98,7 +98,7 @@ test('mostra a última carga registrada do exercício', async ({ page }) => {
   // Sessão concluída na segunda com supino a 10 kg
   await page.goto('./#sessao/2026-11-23');
   await page.getByRole('button', { name: 'Começar treino' }).click();
-  await row(page, 'Supino na máquina').getByRole('checkbox').check();
+  await row(page, 'Supino na máquina').getByRole('checkbox', { name: 'Supino na máquina', exact: true }).check();
   await row(page, 'Supino na máquina').getByLabel('Carga').fill('10');
   await page.getByRole('button', { name: 'Concluir sessão' }).click();
   await expect(page.locator('.badge')).toHaveText('Concluída');
@@ -157,17 +157,17 @@ test('remover sessão iniciada pede confirmação', async ({ page }) => {
 
 test('editar sessão concluída e reabrir', async ({ page }) => {
   await startToday(page, 'A');
-  await row(page, 'Puxada frontal').getByRole('checkbox').check();
+  await row(page, 'Puxada frontal').getByRole('checkbox', { name: 'Puxada frontal', exact: true }).check();
   await page.getByRole('button', { name: 'Concluir sessão' }).click();
   await expect(page.locator('.badge')).toHaveText('Concluída');
 
   // Desmarcar tudo numa sessão concluída não é aceito
-  await row(page, 'Puxada frontal').getByRole('checkbox').uncheck();
+  await row(page, 'Puxada frontal').getByRole('checkbox', { name: 'Puxada frontal', exact: true }).uncheck();
   await page.getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(page.getByRole('alert')).toContainText('concluída precisa');
   expect((await stored(page)).sessions[TODAY].exercises[2].checked).toBe(true);
 
-  await row(page, 'Puxada frontal').getByRole('checkbox').check();
+  await row(page, 'Puxada frontal').getByRole('checkbox', { name: 'Puxada frontal', exact: true }).check();
   await row(page, 'Puxada frontal').getByLabel('Carga').fill('25');
   await page.getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(page.locator('#status')).toContainText('Alterações salvas');

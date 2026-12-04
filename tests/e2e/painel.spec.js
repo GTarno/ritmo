@@ -12,7 +12,7 @@ async function completeSession(page, date, { type, check = 1 } = {}) {
   await page.goto(`./#sessao/${date}`);
   if (type) await page.getByRole('radio', { name: new RegExp(`Treino ${type}`) }).check();
   await page.getByRole('button', { name: 'Começar treino' }).click();
-  const boxes = page.getByRole('list', { name: 'Exercícios da sessão' }).getByRole('checkbox');
+  const boxes = page.getByRole('list', { name: 'Exercícios da sessão' }).locator('.check-line > input[name="checked"]');
   for (let i = 0; i < check; i++) await boxes.nth(i).check();
   await page.getByRole('button', { name: 'Concluir sessão' }).click();
   await expect(page.locator('.badge')).toHaveText('Concluída');
