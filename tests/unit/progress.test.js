@@ -114,6 +114,7 @@ test('exerciseOptions inclui exercício removido do modelo se tiver histórico',
     id: 'a-prancha',
     name: 'Prancha',
     plan: 'A',
+    planId: 'A',
     inPlan: false,
   });
 });

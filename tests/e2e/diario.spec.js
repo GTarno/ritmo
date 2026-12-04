@@ -31,7 +31,7 @@ test('diário vazio explica o que vai aparecer, sem filtros', async ({ page }) =
 });
 
 test('criar registro com todos os campos e persistir', async ({ page }) => {
-  await addNote(page, { category: 'Dor', text: 'Joelho direito incomodou no leg press.', plan: 'Treino B', intensity: 6 });
+  await addNote(page, { category: 'Dor', text: 'Joelho direito incomodou no leg press.', plan: 'Treino B — Inferiores', intensity: 6 });
   await expect(page.locator('#status')).toContainText('Registro salvo no diário');
   await expect(notes(page)).toHaveCount(1);
   const item = notes(page).first();
@@ -90,9 +90,9 @@ test('editar e remover registro', async ({ page }) => {
 });
 
 test('ordem por data e filtros por tipo e treino', async ({ page }) => {
-  await addNote(page, { category: 'Dor', date: '2026-11-20', text: 'Ombro', plan: 'Treino A' });
+  await addNote(page, { category: 'Dor', date: '2026-11-20', text: 'Ombro', plan: 'Treino A — Superiores e core' });
   await addNote(page, { category: 'Observação', date: '2026-11-22', text: 'Treino rendeu' });
-  await addNote(page, { category: 'Limitação', date: '2026-11-20', text: 'Sem impacto', plan: 'Treino B' });
+  await addNote(page, { category: 'Limitação', date: '2026-11-20', text: 'Sem impacto', plan: 'Treino B — Inferiores' });
 
   await expect(notes(page)).toHaveCount(3);
   await expect(notes(page).nth(0)).toContainText('Treino rendeu');
@@ -104,7 +104,7 @@ test('ordem por data e filtros por tipo e treino', async ({ page }) => {
   await expect(page.getByText('1 de 3 registros')).toBeVisible();
   await expect(page.getByLabel('Tipo')).toBeFocused();
 
-  await page.getByLabel('Treino').selectOption({ label: 'Treino B' });
+  await page.getByLabel('Treino').selectOption({ label: 'Treino B — Inferiores' });
   await expect(page.getByText('Nenhum registro com esses filtros')).toBeVisible();
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await expect(notes(page)).toHaveCount(3);
@@ -149,6 +149,6 @@ test('texto com HTML e quebras de linha aparece como texto', async ({ page }) =>
 
 test('sem rolagem horizontal em 360px com registros', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await addNote(page, { category: 'Dor', text: 'x'.repeat(200), plan: 'Treino A', intensity: 5 });
+  await addNote(page, { category: 'Dor', text: 'x'.repeat(200), plan: 'Treino A — Superiores e core', intensity: 5 });
   expect(await hasHorizontalOverflow(page)).toBe(false);
 });

@@ -22,6 +22,7 @@ import {
   loadHistory,
   loadSeries,
   exerciseOptions,
+  exerciseGroups,
   frequencySeries,
 } from '../domain/progress.js';
 
@@ -93,7 +94,9 @@ function card(id, title, ...content) {
   return h('section', { class: 'card chart-card', 'aria-labelledby': id }, h('h3', { id }, title), content);
 }
 
-function select({ label, id, options, value, onChange }) {
+/** Seletor simples; com `groups`, as opções vêm agrupadas (<optgroup>). */
+function select({ label, id, options = [], groups = null, value, onChange }) {
+  const option = (o) => h('option', { value: o.value, selected: o.value === value }, o.label);
   return h(
     'div',
     { class: 'field chart-select' },
@@ -101,7 +104,7 @@ function select({ label, id, options, value, onChange }) {
     h(
       'select',
       { id, onchange: (e) => onChange(e.target.value) },
-      options.map((o) => h('option', { value: o.value, selected: o.value === value }, o.label)),
+      groups ? groups.map((g) => h('optgroup', { label: g.label }, g.options.map(option))) : options.map(option),
     ),
   );
 }
@@ -165,9 +168,9 @@ function loadCard(rerender) {
     select({
       label: 'Exercício',
       id: 'exercise-select',
-      options: options.map((o) => ({
-        value: o.id,
-        label: `${o.name} (${o.plan})${o.inPlan ? '' : ' — fora do modelo'}`,
+      groups: exerciseGroups(app.state).map((g) => ({
+        label: `Treino ${g.label} — ${g.name}${g.removed ? ' — fora dos modelos' : ''}`,
+        options: g.options.map((o) => ({ value: o.id, label: `${o.name}${o.inPlan || g.removed ? '' : ' — fora do modelo'}` })),
       })),
       value: view.exercise,
       onChange: (v) => {

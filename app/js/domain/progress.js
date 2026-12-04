@@ -2,6 +2,7 @@
 import { parseDecimal } from './plans.js';
 import { isValidDate, lastWeekStarts, addDays } from '../dates.js';
 import { countDone } from './calendar.js';
+import { planReference } from './models.js';
 
 /** Medidas corporais, na ordem dos formulários e seletores. */
 export const MEASUREMENT_FIELDS = [
@@ -96,14 +97,16 @@ export function loadSeries(state, exerciseId, limit = CHART_POINTS) {
 
 /**
  * Exercícios disponíveis no seletor de carga: os dos modelos atuais e os que
- * aparecem marcados em sessões concluídas (mesmo se removidos do modelo).
- * Nome exibido: o do modelo atual; se não existir mais, o da sessão mais recente.
+ * aparecem marcados em sessões concluídas (mesmo se removidos do modelo ou se
+ * o próprio modelo foi removido). Nome exibido: o do modelo atual; se não
+ * existir mais, o da sessão mais recente.
+ * @returns {Array<{ id, name, plan: string, planId: string, inPlan: boolean }>}  plan = rótulo
  */
 export function exerciseOptions(state) {
   const options = new Map();
   for (const plan of state.plans ?? []) {
     for (const ex of plan.exercises) {
-      if (!options.has(ex.id)) options.set(ex.id, { id: ex.id, name: ex.name, plan: plan.label, inPlan: true });
+      if (!options.has(ex.id)) options.set(ex.id, { id: ex.id, name: ex.name, plan: plan.label, planId: plan.id, inPlan: true });
     }
   }
   const sessions = Object.values(state.sessions)
@@ -111,10 +114,30 @@ export function exerciseOptions(state) {
     .sort((a, b) => (a.date < b.date ? 1 : -1));
   for (const s of sessions) {
     for (const ex of s.exercises) {
-      if (ex.checked && !options.has(ex.id)) options.set(ex.id, { id: ex.id, name: ex.name, plan: s.planLabel ?? s.type, inPlan: false });
+      if (ex.checked && !options.has(ex.id)) {
+        options.set(ex.id, { id: ex.id, name: ex.name, plan: planReference(state, s.type).label, planId: s.type, inPlan: false });
+      }
     }
   }
   return [...options.values()];
+}
+
+/**
+ * Os mesmos exercícios agrupados por modelo: primeiro os modelos atuais, na
+ * ordem da lista; depois os removidos que têm histórico (removed: true).
+ * @returns {Array<{ planId, label, name, removed: boolean, options }>}
+ */
+export function exerciseGroups(state) {
+  const groups = new Map();
+  for (const plan of state.plans ?? []) groups.set(plan.id, { planId: plan.id, label: plan.label, name: plan.name, removed: false, options: [] });
+  for (const option of exerciseOptions(state)) {
+    if (!groups.has(option.planId)) {
+      const ref = planReference(state, option.planId);
+      groups.set(option.planId, { planId: option.planId, label: ref.label, name: ref.name, removed: true, options: [] });
+    }
+    groups.get(option.planId).options.push(option);
+  }
+  return [...groups.values()].filter((g) => g.options.length);
 }
 
 /** Sessões concluídas por semana nas últimas `weeks` semanas, incluindo a atual. */

@@ -46,6 +46,25 @@ export function planDisplay(state, id, session = null) {
   };
 }
 
+/**
+ * Rótulo e nome de qualquer modelo citado em sessões ou no diário, mesmo
+ * removido: usa o modelo atual; senão o que a sessão mais recente guardou;
+ * senão o último ajuste do diário sobre ele.
+ * @returns {{ id, label, name, color, exists }}
+ */
+export function planReference(state, id) {
+  const plan = getPlan(state, id);
+  if (plan) return { id, label: plan.label, name: plan.name, color: plan.color, exists: true };
+  const session = Object.values(state.sessions ?? {})
+    .filter((s) => s.type === id && s.planLabel)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  if (session) return { id, label: session.planLabel, name: session.planName ?? 'Treino removido', color: null, exists: false };
+  const change = [...(state.notes ?? [])].reverse().find((n) => n.change?.planId === id)?.change;
+  const meta = change?.after ?? change?.before;
+  if (meta?.label) return { id, label: meta.label, name: meta.name ?? 'Treino removido', color: null, exists: false };
+  return { id, label: typeof id === 'string' && id.length <= LABEL_MAX ? id : '?', name: 'Treino removido', color: null, exists: false };
+}
+
 /** Próximo rótulo livre: C, D, E… (depois Z: T1, T2…). */
 export function nextLabel(state) {
   const used = new Set(listPlans(state).map((p) => p.label.toUpperCase()));

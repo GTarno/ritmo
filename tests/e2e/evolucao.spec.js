@@ -180,7 +180,8 @@ test('exercício removido do modelo continua no seletor se tem histórico', asyn
 
   await page.goto('./#evolucao');
   const options = page.getByLabel('Exercício').locator('option');
-  await expect(options.filter({ hasText: 'Prancha (A) — fora do modelo' })).toHaveCount(1);
+  const groupA = page.getByLabel('Exercício').locator('optgroup[label="Treino A — Superiores e core"]');
+  await expect(groupA.locator('option', { hasText: 'Prancha — fora do modelo' })).toHaveCount(1);
   await expect(options.filter({ hasText: 'Remada sentada' })).toHaveCount(0);
 });
 
