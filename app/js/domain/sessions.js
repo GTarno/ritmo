@@ -7,12 +7,23 @@
 //
 // Ao abrir, a sessão copia o modelo vigente. Depois disso, editar o modelo não
 // muda a sessão, e editar a sessão não muda o modelo.
-import { parseDecimal } from './plans.js';
+//
+// Cada exercício da sessão (schemaVersion 3):
+//   { id, name, sets, reps, rest, plannedLoad, checked,
+//     detailed: boolean,                       — registro por série ou carga única
+//     series: [{ load, reps, rir }],           — o que foi feito (load em kg; reps e rir opcionais)
+//     load }                                   — maior carga das séries (gráficos e "última carga")
+// No modo simples, `series` tem no máximo uma série, só com a carga.
+import { parseDecimal, parseInteger, formatNumber } from './plans.js';
 import { getPlan, listPlans } from './models.js';
 import { isValidDate, weekdayIndex } from '../dates.js';
 
 export const NOTES_MAX = 1000;
 export const CARDIO_MAX = 200;
+export const LOAD_MAX = 1000;
+export const REPS_MAX = 100;
+export const RIR_MAX = 10;
+export const SERIES_MAX = 20;
 
 export class SessionError extends Error {}
 
@@ -86,6 +97,8 @@ function copyPlan(plan) {
       rest: ex.rest ?? null,
       plannedLoad: ex.load ?? null,
       load: ex.load ?? null,
+      detailed: false,
+      series: hasLoad(ex.load) ? [{ load: ex.load, reps: null, rir: null }] : [],
       checked: false,
     })),
     cardio: plan.cardio ?? '',
@@ -110,19 +123,82 @@ export function openSession(state, date, type, today) {
   return { state: withSession(state, date, session), session, opened: true };
 }
 
+const hasLoad = (v) => v !== null && v !== undefined;
+
+/** Maior carga preenchida entre as séries (zero vale), ou null. */
+export function topLoad(series) {
+  const loads = (series ?? []).map((s) => s.load).filter(hasLoad);
+  return loads.length ? Math.max(...loads) : null;
+}
+
+/**
+ * Séries iniciais ao passar para o registro por série: uma por série
+ * planejada (ao menos uma), com a carga que já estava preenchida.
+ */
+export function defaultSeries(exercise, load = exercise.load) {
+  const count = Math.min(SERIES_MAX, Math.max(1, Number(exercise.sets) || 1));
+  return Array.from({ length: count }, () => ({ load: hasLoad(load) ? load : null, reps: null, rir: null }));
+}
+
+/** true se alguma série tem repetições ou esforço preenchidos (perdidos ao voltar para carga única). */
+export const hasSeriesDetail = (series) => (series ?? []).some((s) => hasLoad(s.reps) || hasLoad(s.rir));
+
+/** "12 kg × 10 · 12 kg × 9 (RIR 1)" — séries sem nada preenchido ficam de fora. */
+export function seriesSummary(series) {
+  return (series ?? [])
+    .filter((s) => hasLoad(s.load) || hasLoad(s.reps) || hasLoad(s.rir))
+    .map((s) => {
+      const load = hasLoad(s.load) ? `${formatNumber(s.load)} kg` : 'sem carga';
+      const reps = hasLoad(s.reps) ? ` × ${s.reps}` : '';
+      const rir = hasLoad(s.rir) ? ` (RIR ${s.rir})` : '';
+      return `${load}${reps}${rir}`;
+    })
+    .join(' · ');
+}
+
+const LOAD_ERROR = 'Use um número em kg (ex.: 12,5) ou deixe em branco.';
+
+function parseLoad(text) {
+  const parsed = parseDecimal(text);
+  return { value: Number.isNaN(parsed) ? null : parsed, ok: !Number.isNaN(parsed) && !(parsed !== null && parsed > LOAD_MAX) };
+}
+
+function parseBounded(text, max) {
+  const parsed = parseInteger(text);
+  return { value: Number.isNaN(parsed) ? null : parsed, ok: !Number.isNaN(parsed) && !(parsed !== null && parsed > max) };
+}
+
 /**
  * Converte e valida o que foi preenchido na tela da sessão.
- * @param {{ exercises: Array<{ id, checked, load: string }>, cardioDone, cardio, notes }} form
- * @returns {{ value } | { errors: Record<string, string> }}  erros por id de exercício
+ * Cada exercício vem no modo simples ({ load }) ou por série ({ detailed: true, series: [{ load, reps, rir }] }), tudo em texto.
+ * @param {{ exercises: Array<{ id, checked, load?: string, detailed?: boolean, series?: Array<{ load, reps, rir }> }>, cardioDone, cardio, notes }} form
+ * @returns {{ value } | { errors: Record<string, string> }}
+ *   erros por id de exercício (modo simples) ou por `id:série:campo` (ex.: "a-supino:0:reps")
  */
 export function parseSessionForm(form) {
   const errors = {};
-  const exercises = form.exercises.map(({ id, checked, load }) => {
-    const parsed = parseDecimal(load);
-    if (Number.isNaN(parsed) || (parsed !== null && parsed > 1000)) {
-      errors[id] = 'Use um número em kg (ex.: 12,5) ou deixe em branco.';
+  const exercises = form.exercises.map(({ id, checked, load, detailed = false, series = [] }) => {
+    if (!detailed) {
+      const parsed = parseLoad(load);
+      if (!parsed.ok) errors[id] = LOAD_ERROR;
+      return {
+        id,
+        checked: Boolean(checked),
+        detailed: false,
+        series: hasLoad(parsed.value) ? [{ load: parsed.value, reps: null, rir: null }] : [],
+        load: parsed.value,
+      };
     }
-    return { id, checked: Boolean(checked), load: Number.isNaN(parsed) ? null : parsed };
+    const parsedSeries = series.slice(0, SERIES_MAX).map((row, i) => {
+      const l = parseLoad(row.load);
+      const r = parseBounded(row.reps, REPS_MAX);
+      const e = parseBounded(row.rir, RIR_MAX);
+      if (!l.ok) errors[`${id}:${i}:load`] = 'Carga: use um número em kg (ex.: 12,5).';
+      if (!r.ok) errors[`${id}:${i}:reps`] = `Repetições: use um número inteiro até ${REPS_MAX}.`;
+      if (!e.ok) errors[`${id}:${i}:rir`] = `RIR: use um número inteiro de 0 a ${RIR_MAX}.`;
+      return { load: l.value, reps: r.value, rir: e.value };
+    });
+    return { id, checked: Boolean(checked), detailed: true, series: parsedSeries, load: topLoad(parsedSeries) };
   });
   if (Object.keys(errors).length) return { errors };
   return {
@@ -152,7 +228,7 @@ export function updateSession(state, date, values) {
     ...current,
     exercises: current.exercises.map((ex) => {
       const v = byId.get(ex.id);
-      return v ? { ...ex, checked: v.checked, load: v.load } : ex;
+      return v ? { ...ex, checked: v.checked, detailed: v.detailed, series: v.series, load: v.load } : ex;
     }),
     cardioDone: values.cardioDone,
     cardio: values.cardio,

@@ -1,7 +1,7 @@
 // Versões do formato de dados e migrações entre elas. Funções puras.
 import { createInitialState, DEFAULT_PLAN_NAMES, DEFAULT_PLAN_COLORS } from './initial-state.js';
 
-export const CURRENT_VERSION = 2;
+export const CURRENT_VERSION = 3;
 
 /**
  * migrations[n] converte dados da versão n para n + 1.
@@ -9,6 +9,7 @@ export const CURRENT_VERSION = 2;
  */
 export const migrations = {
   1: migrateV1toV2,
+  2: migrateV2toV3,
 };
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -44,6 +45,28 @@ export function migrateV1toV2(data) {
       )
     : data.sessions;
   return { ...data, plans, sessions };
+}
+
+/**
+ * v2 → v3: registro por série. Cada exercício de sessão aberta ganha
+ * `detailed: false` e `series`: uma série com a carga registrada (ou nenhuma,
+ * se não havia carga). `load` continua igual, então gráficos e "última carga"
+ * não mudam. Dados sem a forma esperada passam adiante sem mudança.
+ */
+export function migrateV2toV3(data) {
+  if (!isObj(data) || !isObj(data.sessions)) return data;
+  const sessions = Object.fromEntries(
+    Object.entries(data.sessions).map(([date, s]) => {
+      if (!Array.isArray(s?.exercises)) return [date, s];
+      const exercises = s.exercises.map((ex) => {
+        if (!isObj(ex) || Array.isArray(ex.series)) return ex;
+        const has = ex.load !== null && ex.load !== undefined;
+        return { ...ex, detailed: false, series: has ? [{ load: ex.load, reps: null, rir: null }] : [] };
+      });
+      return [date, { ...s, exercises }];
+    }),
+  );
+  return { ...data, sessions };
 }
 
 /** Aplica as migrações em sequência até CURRENT_VERSION. */

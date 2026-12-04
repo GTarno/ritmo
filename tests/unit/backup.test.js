@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState } from '../../app/js/domain/initial-state.js';
+import { CURRENT_VERSION } from '../../app/js/domain/migrations.js';
 import { openSession, parseSessionForm, completeSession } from '../../app/js/domain/sessions.js';
 import {
   backupFileName,
@@ -31,7 +32,7 @@ test('nome do arquivo e conteúdo do backup', () => {
   const text = buildBackup(state, new Date('2026-11-24T21:00:00Z'));
   const parsed = JSON.parse(text);
   assert.equal(parsed.app, 'ritmo');
-  assert.equal(parsed.schemaVersion, 2);
+  assert.equal(parsed.schemaVersion, CURRENT_VERSION);
   assert.equal(parsed.exportedAt, '2026-11-24T21:00:00.000Z');
   assert.deepEqual(parsed.data, state);
 });

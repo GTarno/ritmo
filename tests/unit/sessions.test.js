@@ -105,9 +105,12 @@ test('openSession copia o modelo vigente com checked=false e carga planejada', (
     rest: 75,
     plannedLoad: 12,
     load: 12,
+    detailed: false,
+    series: [{ load: 12, reps: null, rir: null }],
     checked: false,
   });
   assert.equal(session.exercises[1].load, null, 'carga em aberto continua null');
+  assert.deepEqual(session.exercises[1].series, [], 'sem carga, sem série');
   assert.equal(session.cardio, '10 min de caminhada leve');
   assert.equal(session.cardioDone, false);
   assert.equal(session.notes, '');

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore, STORAGE_KEY, CORRUPT_PREFIX } from '../../app/js/store.js';
 import { createInitialState } from '../../app/js/domain/initial-state.js';
-import { migrate, validateState } from '../../app/js/domain/migrations.js';
+import { migrate, validateState, CURRENT_VERSION } from '../../app/js/domain/migrations.js';
 
 /** localStorage falso, com opções para simular falhas. */
 function fakeStorage(initial = {}, { failGet = false, failSetFor = () => false } = {}) {
@@ -43,7 +43,7 @@ test('salvar e carregar preserva o estado completo no envelope', () => {
   assert.deepEqual(store.save(state), { ok: true });
 
   const saved = JSON.parse(storage.map.get(STORAGE_KEY));
-  assert.equal(saved.schemaVersion, 2);
+  assert.equal(saved.schemaVersion, CURRENT_VERSION);
 
   const reloaded = createStore({ storage }).load();
   assert.equal(reloaded.status, 'ok');
@@ -136,7 +136,7 @@ test('formato antigo sem envelope é migrado, preservando dados e guardando o or
   assert.deepEqual(r.state.sessions, legacy.sessions);
   assert.equal(r.state.timezone, 'America/Sao_Paulo', 'campos novos recebem o padrão');
   assert.equal(storage.map.get('ritmo:pre-migration:v1:7'), raw);
-  assert.equal(JSON.parse(storage.map.get(STORAGE_KEY)).schemaVersion, 2);
+  assert.equal(JSON.parse(storage.map.get(STORAGE_KEY)).schemaVersion, CURRENT_VERSION);
   assert.deepEqual(r.state.plans.map((p) => p.id), ['A', 'B'], 'migrado até o formato atual');
 });
 
