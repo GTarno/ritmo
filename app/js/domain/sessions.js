@@ -12,7 +12,8 @@
 //   { id, name, sets, reps, rest, plannedLoad, checked,
 //     detailed: boolean,                       — registro por série ou carga única
 //     series: [{ load, reps, rir }],           — o que foi feito (load em kg; reps e rir opcionais)
-//     load }                                   — maior carga das séries (gráficos e "última carga")
+//     load,                                    — maior carga das séries (gráficos e "última carga")
+//     hitTop }                                 — carga única: marcou "todas as séries no topo da faixa"
 // No modo simples, `series` tem no máximo uma série, só com a carga.
 import { parseDecimal, parseInteger, formatNumber } from './plans.js';
 import { getPlan, listPlans } from './models.js';
@@ -99,6 +100,7 @@ function copyPlan(plan) {
       load: ex.load ?? null,
       detailed: false,
       series: hasLoad(ex.load) ? [{ load: ex.load, reps: null, rir: null }] : [],
+      hitTop: false,
       checked: false,
     })),
     cardio: plan.cardio ?? '',
@@ -171,13 +173,13 @@ function parseBounded(text, max) {
 /**
  * Converte e valida o que foi preenchido na tela da sessão.
  * Cada exercício vem no modo simples ({ load }) ou por série ({ detailed: true, series: [{ load, reps, rir }] }), tudo em texto.
- * @param {{ exercises: Array<{ id, checked, load?: string, detailed?: boolean, series?: Array<{ load, reps, rir }> }>, cardioDone, cardio, notes }} form
+ * @param {{ exercises: Array<{ id, checked, load?: string, hitTop?: boolean, detailed?: boolean, series?: Array<{ load, reps, rir }> }>, cardioDone, cardio, notes }} form
  * @returns {{ value } | { errors: Record<string, string> }}
  *   erros por id de exercício (modo simples) ou por `id:série:campo` (ex.: "a-supino:0:reps")
  */
 export function parseSessionForm(form) {
   const errors = {};
-  const exercises = form.exercises.map(({ id, checked, load, detailed = false, series = [] }) => {
+  const exercises = form.exercises.map(({ id, checked, load, hitTop = false, detailed = false, series = [] }) => {
     if (!detailed) {
       const parsed = parseLoad(load);
       if (!parsed.ok) errors[id] = LOAD_ERROR;
@@ -187,6 +189,7 @@ export function parseSessionForm(form) {
         detailed: false,
         series: hasLoad(parsed.value) ? [{ load: parsed.value, reps: null, rir: null }] : [],
         load: parsed.value,
+        hitTop: Boolean(hitTop),
       };
     }
     const parsedSeries = series.slice(0, SERIES_MAX).map((row, i) => {
@@ -198,7 +201,7 @@ export function parseSessionForm(form) {
       if (!e.ok) errors[`${id}:${i}:rir`] = `RIR: use um número inteiro de 0 a ${RIR_MAX}.`;
       return { load: l.value, reps: r.value, rir: e.value };
     });
-    return { id, checked: Boolean(checked), detailed: true, series: parsedSeries, load: topLoad(parsedSeries) };
+    return { id, checked: Boolean(checked), detailed: true, series: parsedSeries, load: topLoad(parsedSeries), hitTop: false };
   });
   if (Object.keys(errors).length) return { errors };
   return {
@@ -228,7 +231,7 @@ export function updateSession(state, date, values) {
     ...current,
     exercises: current.exercises.map((ex) => {
       const v = byId.get(ex.id);
-      return v ? { ...ex, checked: v.checked, detailed: v.detailed, series: v.series, load: v.load } : ex;
+      return v ? { ...ex, checked: v.checked, detailed: v.detailed, series: v.series, load: v.load, hitTop: v.hitTop } : ex;
     }),
     cardioDone: values.cardioDone,
     cardio: values.cardio,

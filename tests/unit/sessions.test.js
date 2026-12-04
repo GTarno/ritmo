@@ -107,6 +107,7 @@ test('openSession copia o modelo vigente com checked=false e carga planejada', (
     load: 12,
     detailed: false,
     series: [{ load: 12, reps: null, rir: null }],
+    hitTop: false,
     checked: false,
   });
   assert.equal(session.exercises[1].load, null, 'carga em aberto continua null');

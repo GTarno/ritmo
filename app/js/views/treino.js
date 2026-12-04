@@ -1,5 +1,7 @@
 // Tela "Treinos": modelos de treino (criar, duplicar, editar, reordenar, remover), exercícios e cardio.
 import { app } from '../app-state.js';
+import { progressionStatus } from '../domain/progression.js';
+import { progressionBadge, progressionReason } from '../ui/progression-badge.js';
 import { h, icon, ICONS } from '../ui/dom.js';
 import { field, colorField } from '../ui/form.js';
 import { formDialog, confirmDialog } from '../ui/dialog.js';
@@ -103,10 +105,22 @@ async function onAdd(rerender) {
   rerender(`[data-exercise="${exercise.id}"] [data-action="edit"]`);
 }
 
+/** No diálogo de edição: lembra que o exercício está pronto para subir (a decisão é da usuária). */
+function progressionHint(ex) {
+  const status = progressionStatus(app.state, ex.id, { currentLoad: ex.load });
+  if (!status.ready) return null;
+  return h(
+    'p',
+    { class: 'ready-badge' },
+    h('span', { class: 'ready-tag' }, 'Pronta para subir carga'),
+    h('span', { class: 'ready-reason' }, `${progressionReason(status)} Se subir a carga planejada, o ajuste vai para o diário.`),
+  );
+}
+
 async function onEdit(ex, rerender) {
   const result = await formDialog({
     title: `Editar ${ex.name}`,
-    content: exerciseFields(ex),
+    content: [progressionHint(ex), ...exerciseFields(ex)],
     onSubmit: (values) => {
       const parsed = parseExerciseForm(values);
       return parsed.errors ? parsed : { value: { fields: parsed.value, reason: values.reason } };
@@ -340,7 +354,13 @@ function exerciseItem(ex, index, total, rerender) {
   return h(
     'li',
     { class: 'card exercise', dataset: { exercise: ex.id } },
-    h('div', { class: 'exercise-main' }, h('h4', {}, ex.name), h('p', { class: 'muted' }, exerciseSummary(ex))),
+    h(
+      'div',
+      { class: 'exercise-main' },
+      h('h4', {}, ex.name),
+      h('p', { class: 'muted' }, exerciseSummary(ex)),
+      progressionBadge(progressionStatus(app.state, ex.id, { currentLoad: ex.load })),
+    ),
     h(
       'div',
       { class: 'exercise-actions' },

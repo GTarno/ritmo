@@ -144,7 +144,7 @@ test('exercício sem intervalo usa 1 minuto; sessão concluída não mostra o bo
   await openSessionA(page);
   await expect(row(page, 'Puxada frontal').getByRole('button', { name: 'Descansar 1:00' })).toBeVisible();
 
-  await row(page, 'Puxada frontal').getByRole('checkbox').check();
+  await row(page, 'Puxada frontal').getByRole('checkbox', { name: 'Puxada frontal', exact: true }).check();
   await page.getByRole('button', { name: 'Concluir sessão' }).click();
   await expect(page.locator('.badge')).toHaveText('Concluída');
   await expect(page.getByRole('button', { name: /Descansar/ })).toHaveCount(0);
