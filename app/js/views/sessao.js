@@ -14,7 +14,7 @@ import { emptyState } from '../ui/empty-state.js';
 import { isValidDate, formatLong, formatShort, compareDates } from '../dates.js';
 import { listPlans, planDisplay } from '../domain/models.js';
 import { planShort, planColorStyle } from '../ui/plan-chip.js';
-import { formatNumber } from '../domain/plans.js';
+import { formatNumber, parseDecimal } from '../domain/plans.js';
 import {
   getSession,
   sessionStatus,
@@ -29,6 +29,8 @@ import {
   removeSession,
   lastLoad,
   progressLabel,
+  defaultSeries,
+  SERIES_MAX,
   SessionError,
   NOTES_MAX,
   CARDIO_MAX,
@@ -157,12 +159,244 @@ function restButton(ex) {
   );
 }
 
+const loadText = (v) => (v === null || v === undefined ? '' : formatNumber(v));
+
+/** Campo de texto curto com rótulo visível, sufixo opcional e ligação ao erro da série. */
+function smallInput({ id, name, label, value, inputmode, suffix, describedBy, onChange }) {
+  const input = h('input', {
+    id,
+    name,
+    inputmode,
+    autocomplete: 'off',
+    value,
+    'aria-describedby': describedBy,
+    onchange: onChange,
+  });
+  return h(
+    'div',
+    { class: 'series-field' },
+    h('label', { for: id }, label),
+    suffix ? h('div', { class: 'input-suffix' }, input, h('span', { 'aria-hidden': 'true' }, suffix)) : input,
+  );
+}
+
+function seriesRow(ex, i, row, onChange) {
+  const base = `s-${ex.id}-${i}`;
+  const errorId = `${base}-error`;
+  const describedBy = `${ex.id}-rir-hint ${errorId}`;
+  return h(
+    'li',
+    { class: 'series-row' },
+    h(
+      'fieldset',
+      {},
+      h('legend', {}, `Série ${i + 1}`),
+      h(
+        'div',
+        { class: 'series-fields' },
+        smallInput({
+          id: `${base}-load`,
+          name: 'load',
+          label: 'Carga (kg)',
+          value: row.load,
+          inputmode: 'decimal',
+          describedBy,
+          onChange,
+        }),
+        smallInput({
+          id: `${base}-reps`,
+          name: 'reps',
+          label: 'Reps',
+          value: row.reps,
+          inputmode: 'numeric',
+          describedBy,
+          onChange,
+        }),
+        smallInput({
+          id: `${base}-rir`,
+          name: 'rir',
+          label: 'RIR',
+          value: row.rir,
+          inputmode: 'numeric',
+          describedBy,
+          onChange,
+        }),
+      ),
+      h('p', { class: 'error', id: errorId }),
+    ),
+  );
+}
+
+/** Lê as séries como estão na tela (texto). */
+const readSeries = (area) =>
+  [...area.querySelectorAll('.series-row')].map((row) => ({
+    load: row.querySelector('[name="load"]').value,
+    reps: row.querySelector('[name="reps"]').value,
+    rir: row.querySelector('[name="rir"]').value,
+  }));
+
+/**
+ * Área de carga do exercício: carga única (como antes) ou uma linha por série
+ * com carga, repetições e RIR. A troca acontece só na tela (sem perder o que
+ * foi digitado em outros exercícios) e conta como alteração.
+ */
+function loadArea(ex, date, onChange) {
+  const area = h('div', { class: 'load-area' });
+  const hint = lastLoadHint(ex.id, date);
+  const hintId = `load-${ex.id}-hint`;
+
+  function simple(value, focus) {
+    const loadId = `load-${ex.id}`;
+    const errorId = `${loadId}-error`;
+    area.dataset.mode = 'simple';
+    area.replaceChildren(
+      h(
+        'div',
+        { class: 'load-line' },
+        h('label', { for: loadId }, 'Carga'),
+        h(
+          'div',
+          { class: 'input-suffix' },
+          h('input', {
+            id: loadId,
+            name: 'load',
+            inputmode: 'decimal',
+            autocomplete: 'off',
+            value,
+            'aria-describedby': [hint && hintId, errorId].filter(Boolean).join(' '),
+            onchange: onChange,
+          }),
+          h('span', { 'aria-hidden': 'true' }, 'kg'),
+        ),
+        hint && h('p', { class: 'hint', id: hintId }, hint),
+        h('p', { class: 'error', id: errorId, dataset: { field: 'load' } }),
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'btn btn-link',
+          dataset: { action: 'to-series' },
+          onclick: () => {
+            const load = area.querySelector('[name="load"]').value.trim();
+            const rows = defaultSeries(ex, null).map(() => ({
+              load,
+              reps: '',
+              rir: '',
+            }));
+            detailed(rows, 0);
+            onChange();
+          },
+        },
+        'Registrar por série',
+        h('span', { class: 'visually-hidden' }, ` de ${ex.name}`),
+      ),
+    );
+    if (focus) area.querySelector(focus)?.focus();
+  }
+
+  function detailed(rows, focusIndex = null) {
+    area.dataset.mode = 'series';
+    const list = h(
+      'ol',
+      { class: 'series-list', 'aria-label': `Séries de ${ex.name}` },
+      rows.map((row, i) => seriesRow(ex, i, row, onChange)),
+    );
+    const addButton = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn-small',
+        dataset: { action: 'add-series' },
+        disabled: rows.length >= SERIES_MAX,
+        onclick: () => {
+          const current = readSeries(area);
+          const last = current.at(-1);
+          detailed([...current, { load: last?.load ?? '', reps: '', rir: '' }], current.length);
+          onChange();
+        },
+      },
+      'Adicionar série',
+      h('span', { class: 'visually-hidden' }, ` de ${ex.name}`),
+    );
+    const removeButton = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn-small',
+        dataset: { action: 'remove-series' },
+        disabled: rows.length <= 1,
+        onclick: () => {
+          detailed(readSeries(area).slice(0, -1));
+          area.querySelector('[data-action="add-series"]').focus();
+          onChange();
+        },
+      },
+      `Remover série ${rows.length}`,
+      h('span', { class: 'visually-hidden' }, ` de ${ex.name}`),
+    );
+    area.replaceChildren(
+      ...[
+        list,
+        h(
+          'p',
+          { class: 'hint', id: `${ex.id}-rir-hint` },
+          'Reps e RIR são opcionais. RIR: quantas repetições ainda sobravam (0 = até a falha).',
+        ),
+        hint && h('p', { class: 'hint', id: hintId }, hint),
+        h(
+          'div',
+          { class: 'series-actions' },
+          addButton,
+          removeButton,
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'btn btn-link',
+              dataset: { action: 'to-simple' },
+              onclick: async () => {
+                const current = readSeries(area);
+                const loads = current.map((r) => parseDecimal(r.load)).filter((v) => v !== null && !Number.isNaN(v));
+                const top = loads.length ? Math.max(...loads) : null;
+                if (current.some((r) => r.reps.trim() || r.rir.trim())) {
+                  const ok = await confirmDialog(
+                    `As repetições e o RIR de cada série serão descartados. ${top === null ? 'Nenhuma carga fica registrada.' : `Fica a maior carga: ${formatNumber(top)} kg.`}`,
+                    {
+                      title: 'Usar uma carga só?',
+                      confirmLabel: 'Usar carga única',
+                    },
+                  );
+                  if (!ok) return area.querySelector('[data-action="to-simple"]').focus();
+                }
+                simple(loadText(top), '[data-action="to-series"]');
+                onChange();
+              },
+            },
+            'Usar carga única',
+            h('span', { class: 'visually-hidden' }, ` de ${ex.name}`),
+          ),
+        ),
+      ].filter(Boolean),
+    );
+    if (focusIndex !== null) area.querySelectorAll('.series-row [name="load"]')[focusIndex]?.focus();
+  }
+
+  if (ex.detailed) {
+    const rows = (ex.series?.length ? ex.series : defaultSeries(ex)).map((r) => ({
+      load: loadText(r.load),
+      reps: r.reps ?? '',
+      rir: r.rir ?? '',
+    }));
+    detailed(rows);
+  } else {
+    simple(loadText(ex.load));
+  }
+  return area;
+}
+
 function exerciseRow(ex, date, onChange, { resting = true } = {}) {
   const checkId = `chk-${ex.id}`;
-  const loadId = `load-${ex.id}`;
-  const hintId = `${loadId}-hint`;
-  const errorId = `${loadId}-error`;
-  const hint = lastLoadHint(ex.id, date);
   const planned = [
     `${ex.sets} × ${ex.reps}`,
     ex.rest !== null && ex.rest !== undefined ? `${ex.rest} s` : null,
@@ -173,7 +407,10 @@ function exerciseRow(ex, date, onChange, { resting = true } = {}) {
 
   return h(
     'li',
-    { class: ['card', 'session-exercise', ex.checked && 'is-checked'], dataset: { exercise: ex.id } },
+    {
+      class: ['card', 'session-exercise', ex.checked && 'is-checked'],
+      dataset: { exercise: ex.id },
+    },
     h(
       'div',
       { class: 'check-line' },
@@ -191,27 +428,7 @@ function exerciseRow(ex, date, onChange, { resting = true } = {}) {
       h('label', { for: checkId, id: `${checkId}-label` }, ex.name),
     ),
     h('p', { class: 'muted planned', id: `${checkId}-desc` }, planned),
-    h(
-      'div',
-      { class: 'load-line' },
-      h('label', { for: loadId }, 'Carga'),
-      h(
-        'div',
-        { class: 'input-suffix' },
-        h('input', {
-          id: loadId,
-          name: 'load',
-          inputmode: 'decimal',
-          autocomplete: 'off',
-          value: ex.load === null || ex.load === undefined ? '' : formatNumber(ex.load),
-          'aria-describedby': [hint && hintId, errorId].filter(Boolean).join(' '),
-          onchange: onChange,
-        }),
-        h('span', { 'aria-hidden': 'true' }, 'kg'),
-      ),
-      hint && h('p', { class: 'hint', id: hintId }, hint),
-      h('p', { class: 'error', id: errorId }),
-    ),
+    loadArea(ex, date, onChange),
     resting && restButton(ex),
   );
 }
@@ -220,11 +437,15 @@ function readForm(form, session) {
   return {
     exercises: session.exercises.map((ex) => {
       const row = form.querySelector(`[data-exercise="${CSS.escape(ex.id)}"]`);
-      return {
-        id: ex.id,
-        checked: row.querySelector('input[name="checked"]').checked,
-        load: row.querySelector('input[name="load"]').value,
-      };
+      const area = row.querySelector('.load-area');
+      const checked = row.querySelector('input[name="checked"]').checked;
+      return area.dataset.mode === 'series'
+        ? { id: ex.id, checked, detailed: true, series: readSeries(area) }
+        : {
+            id: ex.id,
+            checked,
+            load: area.querySelector('input[name="load"]').value,
+          };
     }),
     cardioDone: form.querySelector('input[name="cardioDone"]').checked,
     cardio: form.querySelector('[name="cardio"]').value,
@@ -232,17 +453,33 @@ function readForm(form, session) {
   };
 }
 
+/** Mostra os erros de carga (modo simples) e de cada série. Devolve o primeiro campo inválido. */
 function showLoadErrors(form, errors) {
   let first = null;
-  for (const row of form.querySelectorAll('[data-exercise]')) {
-    const input = row.querySelector('input[name="load"]');
-    const message = errors[row.dataset.exercise] ?? '';
-    row.querySelector('.error').textContent = message;
+  const mark = (input, message) => {
     if (message) {
       input.setAttribute('aria-invalid', 'true');
       first ??= input;
     } else {
       input.removeAttribute('aria-invalid');
+    }
+  };
+  for (const row of form.querySelectorAll('[data-exercise]')) {
+    const id = row.dataset.exercise;
+    const area = row.querySelector('.load-area');
+    if (area.dataset.mode === 'series') {
+      area.querySelectorAll('.series-row').forEach((seriesEl, i) => {
+        const messages = ['load', 'reps', 'rir'].map((f) => {
+          const message = errors[`${id}:${i}:${f}`] ?? '';
+          mark(seriesEl.querySelector(`[name="${f}"]`), message);
+          return message;
+        });
+        seriesEl.querySelector('.error').textContent = messages.filter(Boolean).join(' ');
+      });
+    } else {
+      const message = errors[id] ?? '';
+      area.querySelector('.error').textContent = message;
+      mark(area.querySelector('input[name="load"]'), message);
     }
   }
   return first;

@@ -40,7 +40,11 @@ test('quem já usa o app encontra tudo igual depois da atualização do formato'
 
   await expect(page.locator('#status')).toContainText('Seus dados foram atualizados para o novo formato.');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ritmo:v1')));
-  expect(saved.schemaVersion).toBe(2);
+  expect(saved.schemaVersion).toBe(3);
+  // Registro por série (v3): a carga antiga vira uma série; o resto fica como estava
+  const supino = saved.data.sessions['2026-11-23'].exercises[0];
+  expect(supino).toMatchObject({ load: 12, checked: true, detailed: false, series: [{ load: 12, reps: null, rir: null }] });
+  expect(saved.data.sessions['2026-11-23'].exercises[1]).toMatchObject({ load: null, series: [] });
   expect(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('ritmo:pre-migration:v1:')))).toBe(true);
 
   // Treino: A e B com os nomes e cargas de antes

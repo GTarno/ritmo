@@ -87,8 +87,8 @@ test('loadHistory: só marcados, sessões concluídas, carga preenchida; zero va
   s = session(s, '2026-11-12', { [SUPINO]: '0' });
   s = session(s, '2026-11-16', { [SUPINO]: '30' }, { done: false }); // em andamento
   assert.deepEqual(loadHistory(s, SUPINO), [
-    { date: '2026-11-02', value: 10, type: 'A' },
-    { date: '2026-11-12', value: 0, type: 'A' },
+    { date: '2026-11-02', value: 10, type: 'A', series: [] },
+    { date: '2026-11-12', value: 0, type: 'A', series: [] },
   ]);
 });
 

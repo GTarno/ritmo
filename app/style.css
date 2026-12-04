@@ -901,3 +901,44 @@ body.has-timer .status { top: calc(132px + var(--space-2)); }
 .day-status { min-width: 0; justify-content: flex-end; text-align: right; }
 .day-plan { overflow-wrap: anywhere; }
 .radio-card .swatch { width: 16px; height: 16px; }
+
+/* Registro por série */
+.load-area { margin-left: calc(24px + var(--space-3)); display: grid; gap: var(--space-2); }
+.load-area .load-line { margin-left: 0; }
+.btn-link {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 var(--space-1);
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.btn-small { min-height: 40px; padding: 0 var(--space-3); font-size: var(--text-sm); }
+.btn-small:disabled { opacity: 0.5; cursor: default; }
+.series-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.series-row fieldset { margin: 0; padding: var(--space-2) var(--space-3) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); min-width: 0; }
+.series-row legend { padding: 0 var(--space-1); font-size: var(--text-sm); font-weight: 600; }
+.series-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); }
+.series-field { display: grid; gap: 2px; min-width: 0; }
+.series-field label { font-size: var(--text-sm); color: var(--color-text-muted); }
+.series-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: max(16px, 1rem);
+}
+.series-field .input-suffix input { padding-right: 2.25rem; }
+.series-field [aria-invalid="true"] { border-color: var(--color-danger); }
+.series-row .error { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-danger); font-weight: 600; }
+.series-row .error:empty { display: none; }
+.load-area > .hint { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.series-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

@@ -58,8 +58,8 @@ function v1State() {
 
 // ---------- Migração ----------
 
-test('formato atual é a versão 2', () => {
-  assert.equal(CURRENT_VERSION, 2);
+test('formato atual é a versão 3', () => {
+  assert.equal(CURRENT_VERSION, 3);
   assert.deepEqual(validateState(createInitialState()), []);
 });
 
@@ -106,7 +106,7 @@ test('armazenamento v1 é migrado ao abrir o app, com cópia do original', () =>
   assert.equal(r.status, 'migrated');
   assert.equal(map.get('ritmo:pre-migration:v1:9'), raw);
   const saved = JSON.parse(map.get(STORAGE_KEY));
-  assert.equal(saved.schemaVersion, 2);
+  assert.equal(saved.schemaVersion, CURRENT_VERSION);
   assert.deepEqual(saved.data.plans.map((p) => p.id), ['A', 'B']);
 });
 

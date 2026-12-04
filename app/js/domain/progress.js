@@ -79,13 +79,17 @@ export function measurementSeries(state, key, limit = CHART_POINTS) {
 /**
  * Todas as cargas registradas de um exercício: exercício marcado, sessão
  * concluída, carga preenchida (zero vale). Ordem cronológica.
+ * `value` é a maior carga da sessão; `series` traz as séries quando o
+ * registro foi por série (senão, lista vazia).
  */
 export function loadHistory(state, exerciseId) {
   return Object.values(state.sessions)
     .filter((s) => s.done && Array.isArray(s.exercises))
     .flatMap((s) => {
       const ex = s.exercises.find((e) => e.id === exerciseId);
-      return ex?.checked && hasValue(ex.load) ? [{ date: s.date, value: ex.load, type: s.type }] : [];
+      return ex?.checked && hasValue(ex.load)
+        ? [{ date: s.date, value: ex.load, type: s.type, series: ex.detailed && Array.isArray(ex.series) ? ex.series : [] }]
+        : [];
     })
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }

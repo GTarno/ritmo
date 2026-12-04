@@ -9,6 +9,7 @@ import { emptyState } from '../ui/empty-state.js';
 import { lineChart, barChart } from '../ui/chart.js';
 import { formatShort, formatNumeric, isValidDate } from '../dates.js';
 import { formatNumber } from '../domain/plans.js';
+import { seriesSummary } from '../domain/sessions.js';
 import {
   MEASUREMENT_FIELDS,
   CHART_POINTS,
@@ -180,7 +181,7 @@ function loadCard(rerender) {
     }),
     data.length
       ? [
-          h('p', { class: 'muted chart-sub' }, `Últimas ${CHART_POINTS} cargas de sessões concluídas`),
+          h('p', { class: 'muted chart-sub' }, `Maior carga de cada sessão concluída · últimas ${CHART_POINTS}`),
           lineChart({
             data,
             unit: 'kg',
@@ -192,16 +193,22 @@ function loadCard(rerender) {
           title: `Sem cargas de ${current.name}`,
           text: 'A carga entra aqui quando o exercício é marcado numa sessão concluída com a carga preenchida.',
         }),
-    history.length > CHART_POINTS &&
+    (history.length > CHART_POINTS || history.some((d) => d.series.length)) &&
       h(
         'details',
         { class: 'chart-table' },
-        h('summary', {}, `Histórico completo (${history.length} registros)`),
+        h('summary', {}, `Histórico completo (${history.length} ${history.length === 1 ? 'registro' : 'registros'})`),
         h(
           'ol',
           { class: 'load-history', reversed: true },
           [...history].reverse().map((d) =>
-            h('li', {}, h('a', { href: `#sessao/${d.date}` }, formatNumeric(d.date)), ` · ${formatNumber(d.value)} kg`),
+            h(
+              'li',
+              {},
+              h('a', { href: `#sessao/${d.date}` }, formatNumeric(d.date)),
+              ` · ${formatNumber(d.value)} kg`,
+              d.series.length > 0 && h('span', { class: 'muted series-detail' }, ` — ${seriesSummary(d.series)}`),
+            ),
           ),
         ),
       ),
