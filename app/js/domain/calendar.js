@@ -2,7 +2,7 @@
 import { weekDays, weekStart } from '../dates.js';
 import { getPlan } from './models.js';
 import { sessionStatus, scheduleSession } from './sessions.js';
-import { DEFAULT_WEEK_TEMPLATE } from './initial-state.js';
+import { weekPlanFor, cleanTemplate } from './week.js';
 
 /** Situação de um dia para exibir no calendário. */
 export function daySummary(state, date) {
@@ -12,14 +12,15 @@ export function daySummary(state, date) {
 
 /**
  * O que "Planejar semana" faria na semana da data: para cada dia com modelo
- * na semana padrão, diz se cria a sessão ou por que não.
+ * na semana padrão (no modo "alternar", com o modelo da vez), diz se cria a
+ * sessão ou por que não.
  *   create — dia livre, será agendado
  *   exists — já tem sessão (de qualquer tipo/situação); fica como está
  *   past   — dia já passou; não agenda o passado
  * Dias sem modelo na semana padrão (descanso) não aparecem.
  */
 export function previewWeekPlan(state, date, today) {
-  const template = Array.isArray(state.weekTemplate) ? state.weekTemplate : DEFAULT_WEEK_TEMPLATE;
+  const template = weekPlanFor(state, date);
   return weekDays(date)
     .map((day, i) => ({ date: day, type: template[i] }))
     .filter(({ type }) => getPlan(state, type) !== null)
@@ -56,8 +57,7 @@ export function countDone(state, from, to) {
  * @returns {Array<{ index: number, id: string, label: string }>}
  */
 export function weekTemplateSummary(state) {
-  const template = Array.isArray(state.weekTemplate) ? state.weekTemplate : DEFAULT_WEEK_TEMPLATE;
-  return template
+  return cleanTemplate(state)
     .map((id, index) => ({ index, id, plan: getPlan(state, id) }))
     .filter((d) => d.plan)
     .map(({ index, id, plan }) => ({ index, id, label: plan.label }));

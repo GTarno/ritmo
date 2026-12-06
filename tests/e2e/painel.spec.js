@@ -47,6 +47,9 @@ test('editar objetivo e meta, com validação', async ({ page }) => {
   await dialog.getByLabel('Meta semanal').fill('3');
   await dialog.getByRole('button', { name: 'Salvar' }).click();
   await expect(dialog).toHaveCount(0);
+  // A semana padrão tem 4 dias: o app oferece ajustar (#20)
+  await page.getByRole('dialog', { name: 'Ajustar a semana padrão?' }).getByRole('button', { name: 'Manter como está' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(region(page, 'Ganhar condicionamento')).toContainText('Meta: 3 treinos por semana');
   await expect(page.getByRole('progressbar', { name: /0 de 3 treinos/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Editar objetivo e meta' })).toBeFocused();

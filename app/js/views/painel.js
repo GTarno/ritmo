@@ -3,7 +3,7 @@
 import { app } from '../app-state.js';
 import { h, icon, ICONS, srOnly } from '../ui/dom.js';
 import { field } from '../ui/form.js';
-import { formDialog } from '../ui/dialog.js';
+import { formDialog, openDialog } from '../ui/dialog.js';
 import { showStatus } from '../ui/status.js';
 import { emptyState } from '../ui/empty-state.js';
 import { formatShort, weekdayShort } from '../dates.js';
@@ -11,6 +11,9 @@ import { backupReminder } from '../domain/backup.js';
 import { formatNumber } from '../domain/plans.js';
 import { getSession, sessionStatus, suggestedType, progressLabel } from '../domain/sessions.js';
 import { planChip, planTitle } from '../ui/plan-chip.js';
+import { matchesTarget, suggestTemplate, setWeek, templateText, trainingDays } from '../domain/week.js';
+import { listPlans } from '../domain/models.js';
+import { openWeekEditor } from './semana-editor.js';
 import {
   GOAL_MAX,
   TARGET_MIN,
@@ -46,8 +49,39 @@ async function onEditGoal(rerender) {
     ],
     onSubmit: (values) => parsePreferencesForm(values),
   });
-  if (result && app.commit(updatePreferences(app.state, result))) showStatus('Objetivo e meta atualizados.');
+  const before = app.state.target;
+  if (result && app.commit(updatePreferences(app.state, result))) {
+    showStatus('Objetivo e meta atualizados.');
+    if (app.state.target !== before && !matchesTarget(app.state) && listPlans(app.state).length) {
+      rerender();
+      await offerWeek();
+    }
+  }
   rerender('[data-action="edit-goal"]');
+}
+
+/** A meta mudou e a semana padrão não bate: oferece uma distribuição (que dá para ajustar). */
+async function offerWeek() {
+  const { target } = app.state;
+  const suggestion = suggestTemplate(app.state, target);
+  const choice = await openDialog({
+    title: 'Ajustar a semana padrão?',
+    content: [
+      h('p', {}, `A semana padrão tem ${plural(trainingDays(app.state).length, 'dia', 'dias')} de treino e a meta agora é ${plural(target, 'treino', 'treinos')}.`),
+      h('p', {}, `Sugestão: ${templateText(app.state, suggestion)}.`),
+      h('p', { class: 'muted' }, 'Dá para mudar depois em Agenda → Semana padrão.'),
+    ],
+    actions: [
+      { label: 'Manter como está', cancel: true },
+      { label: 'Ajustar dias', value: 'edit' },
+      { label: 'Usar sugestão', value: 'use', variant: 'primary', autofocus: true },
+    ],
+  });
+  if (choice === 'use' && app.commit(setWeek(app.state, { weekTemplate: suggestion, weekMode: app.state.weekMode ?? 'fixed' }))) {
+    showStatus(`Semana padrão: ${templateText(app.state)}.`);
+  } else if (choice === 'edit') {
+    await openWeekEditor({ suggest: true });
+  }
 }
 
 function goalCard(rerender) {

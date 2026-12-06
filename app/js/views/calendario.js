@@ -3,6 +3,7 @@ import { app } from '../app-state.js';
 import { h, icon, ICONS, srOnly } from '../ui/dom.js';
 import { field } from '../ui/form.js';
 import { formDialog } from '../ui/dialog.js';
+import { openWeekEditor } from './semana-editor.js';
 import { showStatus } from '../ui/status.js';
 import {
   addDays,
@@ -20,7 +21,8 @@ import {
   weekdayShort,
   weekdayIndex,
 } from '../dates.js';
-import { daySummary, previewWeekPlan, planWeek, countDone, weekTemplateSummary } from '../domain/calendar.js';
+import { daySummary, previewWeekPlan, planWeek, countDone } from '../domain/calendar.js';
+import { templateSentence } from '../domain/week.js';
 import { listPlans, planDisplay } from '../domain/models.js';
 import { planChip, planColorStyle, planShort } from '../ui/plan-chip.js';
 
@@ -64,13 +66,6 @@ function previewList(date) {
   );
 }
 
-/** "Semana padrão: seg A · ter B · qui A · sex B." a partir dos modelos atuais. */
-function templateText() {
-  const days = weekTemplateSummary(app.state);
-  if (!days.length) return 'A semana padrão não tem dias de treino.';
-  return `Semana padrão: ${days.map((d) => `${WEEKDAY_HEADERS[d.index]} ${d.label}`).join(' · ')}.`;
-}
-
 async function onPlanWeek(rerender) {
   const initial = view.mode === 'semana' && view.anchor ? weekStart(view.anchor) : app.today();
   const preview = h('div', { class: 'preview', 'aria-live': 'polite' }, previewList(initial));
@@ -90,7 +85,7 @@ async function onPlanWeek(rerender) {
     title: 'Planejar semana',
     content: [
       dateField,
-      h('p', { class: 'muted' }, templateText()),
+      h('p', { class: 'muted' }, templateSentence(app.state)),
       preview,
     ],
     submitLabel: 'Planejar',
@@ -286,6 +281,19 @@ export function renderCalendario() {
           'button',
           { type: 'button', class: 'btn btn-primary', dataset: { action: 'plan' }, onclick: () => onPlanWeek(rerender) },
           'Planejar semana',
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn',
+            dataset: { action: 'week-template' },
+            onclick: async () => {
+              await openWeekEditor();
+              rerender('[data-action="week-template"]');
+            },
+          },
+          'Semana padrão',
         ),
       ),
       h(
