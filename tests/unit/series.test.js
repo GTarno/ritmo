@@ -28,7 +28,7 @@ function opened(date = TODAY) {
 
 test('modo simples: uma carga vira uma série só com a carga', () => {
   const r = parseSessionForm(form([{ id: SUPINO, checked: true, load: '12,5' }]));
-  assert.deepEqual(r.value.exercises[0], { id: SUPINO, checked: true, detailed: false, series: [{ load: 12.5, reps: null, rir: null }], load: 12.5 });
+  assert.deepEqual(r.value.exercises[0], { id: SUPINO, checked: true, detailed: false, series: [{ load: 12.5, reps: null, rir: null }], load: 12.5, hitTop: false });
   const empty = parseSessionForm(form([{ id: SUPINO, checked: true, load: '' }]));
   assert.deepEqual(empty.value.exercises[0].series, []);
   assert.equal(empty.value.exercises[0].load, null);

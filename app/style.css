@@ -942,3 +942,20 @@ body.has-timer .status { top: calc(132px + var(--space-2)); }
 .series-row .error:empty { display: none; }
 .load-area > .hint { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .series-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+/* Selo de progressão de carga */
+.ready-badge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0 0 var(--space-2); font-size: var(--text-sm); }
+.session-exercise .ready-badge { margin-left: calc(24px + var(--space-3)); }
+.ready-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-success);
+  border-radius: 999px;
+  color: var(--color-success);
+  font-weight: 700;
+}
+.ready-reason { color: var(--color-text-muted); }
+.hit-top { min-height: 40px; font-size: var(--text-sm); }
+.hit-top label { font-weight: 400; }
