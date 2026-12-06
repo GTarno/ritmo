@@ -49,6 +49,7 @@ export function createInitialState() {
     target: 4,
     timezone: 'America/Sao_Paulo',
     weekTemplate: [...DEFAULT_WEEK_TEMPLATE],
+    weekMode: 'fixed',
     plans: [buildPlan('A'), buildPlan('B')],
     sessions: {},
     measurements: [],

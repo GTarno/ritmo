@@ -17,6 +17,7 @@
 // No modo simples, `series` tem no máximo uma série, só com a carga.
 import { parseDecimal, parseInteger, formatNumber } from './plans.js';
 import { getPlan, listPlans } from './models.js';
+import { weekPlanFor } from './week.js';
 import { isValidDate, weekdayIndex } from '../dates.js';
 
 export const NOTES_MAX = 1000;
@@ -47,12 +48,15 @@ export function canRegister(date, today) {
   return date <= today;
 }
 
-/** Modelo sugerido para a data: o já planejado, senão o da semana padrão, senão o primeiro da lista. */
+/**
+ * Modelo sugerido para a data: o já planejado, senão o da semana padrão
+ * (no modo "alternar", o da vez), senão o primeiro da lista.
+ */
 export function suggestedType(state, date) {
   const planned = state.sessions[date]?.type;
   if (getPlan(state, planned)) return planned;
-  const fromWeek = state.weekTemplate?.[weekdayIndex(date)];
-  return getPlan(state, fromWeek) ? fromWeek : listPlans(state)[0]?.id;
+  const fromWeek = weekPlanFor(state, date)[weekdayIndex(date)];
+  return fromWeek ?? listPlans(state)[0]?.id;
 }
 
 function assertDate(date) {
